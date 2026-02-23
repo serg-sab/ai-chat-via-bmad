@@ -40,6 +40,7 @@ export function MessageList({ messages, isStreaming = false, onRegenerate }: Mes
         {messages.map((message, index) => (
           <ChatMessage
             key={message.id}
+            id={message.id}
             role={message.role}
             content={message.content}
             isStreaming={isStreaming && index === messages.length - 1 && message.role === 'assistant'}

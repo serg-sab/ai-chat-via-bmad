@@ -1,11 +1,14 @@
 'use client';
 
-import { User, Bot, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { User, Bot, RefreshCw, Flag } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { MarkdownRenderer } from '@/components/markdown/MarkdownRenderer';
+import { ReportDialog } from './ReportDialog';
 import type { MessageRole } from '@/types';
 
 interface ChatMessageProps {
+  id: string;
   role: MessageRole;
   content: string;
   isStreaming?: boolean;
@@ -14,12 +17,14 @@ interface ChatMessageProps {
 }
 
 export function ChatMessage({ 
+  id,
   role, 
   content, 
   isStreaming = false,
   isLastAssistant = false,
   onRegenerate,
 }: ChatMessageProps) {
+  const [showReportDialog, setShowReportDialog] = useState(false);
   const isUser = role === 'user';
 
   return (
@@ -56,18 +61,38 @@ export function ChatMessage({
             )}
           </div>
         </div>
-        {isLastAssistant && !isStreaming && onRegenerate && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onRegenerate}
-            className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
-          >
-            <RefreshCw className="h-3 w-3 mr-1" />
-            Regenerate
-          </Button>
+        {!isUser && !isStreaming && (
+          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            {isLastAssistant && onRegenerate && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onRegenerate}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <RefreshCw className="h-3 w-3 mr-1" />
+                Regenerate
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowReportDialog(true)}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <Flag className="h-3 w-3 mr-1" />
+              Report
+            </Button>
+          </div>
         )}
       </div>
+      
+      {showReportDialog && (
+        <ReportDialog
+          messageId={id}
+          onClose={() => setShowReportDialog(false)}
+        />
+      )}
     </div>
   );
 }
