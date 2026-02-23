@@ -1,14 +1,84 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
 import type { ChatMessage } from '@/types';
 
-export function ChatContainer() {
+interface ChatContainerProps {
+  conversationId?: string | null;
+  userId?: string | null;
+  onConversationCreated?: (id: string) => void;
+}
+
+export function ChatContainer({ conversationId, userId, onConversationCreated }: ChatContainerProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const currentConversationIdRef = useRef<string | null>(conversationId ?? null);
+
+  // Load messages when conversation changes
+  useEffect(() => {
+    currentConversationIdRef.current = conversationId ?? null;
+    
+    if (!conversationId) {
+      setMessages([]);
+      return;
+    }
+
+    const loadMessages = async () => {
+      try {
+        const res = await fetch(`/api/conversations/${conversationId}/messages`);
+        const json = await res.json();
+        if (json.data) {
+          setMessages(json.data.map((m: { id: string; role: string; content: string; createdAt: string }) => ({
+            id: m.id,
+            role: m.role as 'user' | 'assistant',
+            content: m.content,
+            createdAt: new Date(m.createdAt),
+          })));
+        }
+      } catch (error) {
+        console.error('Failed to load messages:', error);
+      }
+    };
+
+    loadMessages();
+  }, [conversationId]);
+
+  // Save message to database
+  const saveMessage = async (convId: string, role: string, content: string) => {
+    try {
+      await fetch(`/api/conversations/${convId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, content }),
+      });
+    } catch (error) {
+      console.error('Failed to save message:', error);
+    }
+  };
+
+  // Create new conversation
+  const createConversation = async (): Promise<string | null> => {
+    if (!userId) return null;
+    try {
+      const res = await fetch('/api/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      if (json.data) {
+        currentConversationIdRef.current = json.data.id;
+        onConversationCreated?.(json.data.id);
+        return json.data.id;
+      }
+    } catch (error) {
+      console.error('Failed to create conversation:', error);
+    }
+    return null;
+  };
 
   const handleSubmit = useCallback(async (content: string) => {
     const userMessage: ChatMessage = {
@@ -20,6 +90,17 @@ export function ChatContainer() {
 
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
+
+    // Create conversation if needed (for authenticated users)
+    let convId = currentConversationIdRef.current;
+    if (!convId && userId) {
+      convId = await createConversation();
+    }
+
+    // Save user message
+    if (convId) {
+      saveMessage(convId, 'user', content);
+    }
 
     const assistantMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -71,6 +152,11 @@ export function ChatContainer() {
           return newMessages;
         });
       }
+
+      // Save assistant message after streaming completes
+      if (convId && accumulatedContent) {
+        saveMessage(convId, 'assistant', accumulatedContent);
+      }
     } catch (error) {
       if ((error as Error).name === 'AbortError') {
         console.log('Request aborted');
@@ -89,7 +175,7 @@ export function ChatContainer() {
       setIsLoading(false);
       abortControllerRef.current = null;
     }
-  }, [messages]);
+  }, [messages, userId, onConversationCreated]);
 
   const handleStop = useCallback(() => {
     if (abortControllerRef.current) {
