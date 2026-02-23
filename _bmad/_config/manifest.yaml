@@ -1,0 +1,13 @@
+installation:
+  version: 6.0.2
+  installDate: 2026-02-23T02:20:45.695Z
+  lastUpdated: 2026-02-23T02:24:07.239Z
+modules:
+  - name: core
+    version: 6.0.2
+    installDate: 2026-02-23T02:20:45.695Z
+    lastUpdated: 2026-02-23T02:24:07.239Z
+    source: built-in
+    npmPackage: null
+    repoUrl: null
+ides: []
