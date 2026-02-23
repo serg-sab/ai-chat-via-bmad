@@ -2,6 +2,18 @@
 
 A modern AI chat application built with Next.js, featuring streaming responses, conversation history, and user authentication.
 
+![AI Chat Screenshot](docs/screenshot.png)
+
+## Features
+
+- **Streaming AI Responses** - Real-time token streaming with stop/regenerate
+- **Markdown & Code Blocks** - Syntax highlighting with copy button
+- **Authentication** - Google OAuth and Magic Link email
+- **Conversation History** - Persistent chat history with search
+- **Rate Limiting** - Anonymous (5/hr) and authenticated (50/hr) limits
+- **Content Moderation** - Input filtering and report system
+- **Admin Dashboard** - Usage stats, report queue, user management
+
 ## Tech Stack
 
 - **Framework:** Next.js 16 with App Router
@@ -74,6 +86,12 @@ src/
 ├── stores/        # Zustand stores
 └── types/         # TypeScript types
 ```
+
+## Documentation
+
+For detailed implementation guide covering all 6 epics and 39 user stories, see:
+
+**[Development Guide](docs/DEVELOPMENT_GUIDE.md)**
 
 ## License
 

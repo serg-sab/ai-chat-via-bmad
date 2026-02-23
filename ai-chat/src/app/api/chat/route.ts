@@ -43,7 +43,14 @@ export async function POST(req: Request) {
     }
 
     // Get user session and IP for rate limiting
-    const session = await auth();
+    let session = null;
+    try {
+      session = await auth();
+    } catch (e) {
+      // Auth may fail if database is not configured - continue as anonymous
+      console.warn('Auth check failed, continuing as anonymous:', e);
+    }
+    
     const headersList = await headers();
     const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 
                headersList.get('x-real-ip') || 
