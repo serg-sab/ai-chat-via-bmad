@@ -1,5 +1,8 @@
 import { openai } from '@ai-sdk/openai';
 import { streamText } from 'ai';
+import { headers } from 'next/headers';
+import { auth } from '@/lib/auth/config';
+import { checkRateLimit } from '@/lib/rate-limit';
 import { SYSTEM_PROMPT, DEFAULT_MODEL, MAX_CONTEXT_LENGTH } from '@/config/constants';
 
 interface Message {
@@ -35,6 +38,42 @@ export async function POST(req: Request) {
       return new Response(
         JSON.stringify({ error: { code: 'VALIDATION_ERROR', message: 'Messages are required' } }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Get user session and IP for rate limiting
+    const session = await auth();
+    const headersList = await headers();
+    const ip = headersList.get('x-forwarded-for')?.split(',')[0] || 
+               headersList.get('x-real-ip') || 
+               'unknown';
+    
+    const identifier = session?.user?.id || `ip:${ip}`;
+    const isAuthenticated = !!session?.user?.id;
+
+    // Check rate limit
+    const rateLimitResult = checkRateLimit(identifier, isAuthenticated);
+    
+    if (!rateLimitResult.success) {
+      const resetTime = rateLimitResult.resetAt.toISOString();
+      return new Response(
+        JSON.stringify({ 
+          error: { 
+            code: 'RATE_LIMITED', 
+            message: `Rate limit exceeded. Try again after ${rateLimitResult.resetAt.toLocaleTimeString()}.`,
+            resetAt: resetTime,
+            limit: rateLimitResult.limit,
+          } 
+        }),
+        { 
+          status: 429, 
+          headers: { 
+            'Content-Type': 'application/json',
+            'X-RateLimit-Limit': String(rateLimitResult.limit),
+            'X-RateLimit-Remaining': '0',
+            'X-RateLimit-Reset': resetTime,
+          } 
+        }
       );
     }
 

@@ -3,7 +3,16 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { MessageList } from './MessageList';
 import { ChatInput } from './ChatInput';
+import { SignupPrompt } from './SignupPrompt';
+import { RateLimitWarning } from './RateLimitWarning';
 import type { ChatMessage } from '@/types';
+
+interface RateLimitStatus {
+  remaining: number;
+  limit: number;
+  resetAt: string;
+  isAuthenticated: boolean;
+}
 
 interface ChatContainerProps {
   conversationId?: string | null;
@@ -14,8 +23,26 @@ interface ChatContainerProps {
 export function ChatContainer({ conversationId, userId, onConversationCreated }: ChatContainerProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [rateLimitStatus, setRateLimitStatus] = useState<RateLimitStatus | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const currentConversationIdRef = useRef<string | null>(conversationId ?? null);
+
+  // Fetch rate limit status
+  useEffect(() => {
+    const fetchRateLimitStatus = async () => {
+      try {
+        const res = await fetch('/api/rate-limit');
+        const json = await res.json();
+        if (json.data) {
+          setRateLimitStatus(json.data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch rate limit status:', error);
+      }
+    };
+
+    fetchRateLimitStatus();
+  }, [messages.length]);
 
   // Load messages when conversation changes
   useEffect(() => {
@@ -267,14 +294,38 @@ export function ChatContainer({ conversationId, userId, onConversationCreated }:
     }
   }, [messages]);
 
+  const messageCount = messages.filter(m => m.role === 'user').length;
+  const isRateLimited = rateLimitStatus?.remaining === 0;
+
   return (
     <div className="flex h-full flex-col">
       <MessageList messages={messages} isStreaming={isLoading} onRegenerate={handleRegenerate} />
+      
+      {/* Signup prompt for anonymous users */}
+      {!userId && rateLimitStatus && (
+        <SignupPrompt 
+          messageCount={messageCount} 
+          remaining={rateLimitStatus.remaining} 
+          limit={rateLimitStatus.limit} 
+        />
+      )}
+      
+      {/* Rate limit warning */}
+      {rateLimitStatus && rateLimitStatus.remaining <= 2 && (
+        <RateLimitWarning 
+          remaining={rateLimitStatus.remaining} 
+          limit={rateLimitStatus.limit} 
+          resetAt={rateLimitStatus.resetAt} 
+        />
+      )}
+      
       <div className="mx-auto w-full max-w-3xl p-4">
         <ChatInput
           onSubmit={handleSubmit}
           onStop={handleStop}
           isLoading={isLoading}
+          disabled={isRateLimited}
+          placeholder={isRateLimited ? 'Rate limit reached. Please wait...' : undefined}
         />
       </div>
     </div>
